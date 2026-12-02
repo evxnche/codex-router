@@ -14,8 +14,11 @@ const {
   migrateLegacyVisibleModels,
   migrateModelVisibility,
   modelPickerSnapshot,
+  nativeAllowlistExcludedSlugs,
   readHiddenModels,
+  readNativeVisibleModels,
   readPickerOrder,
+  setNativeVisibleModels,
   setPickerOrder,
   seedModelsHidden,
   setAllModelsVisible,
@@ -425,4 +428,34 @@ test("picker order rejects unknown values and ignores an unrecognized stored one
   const persisted = JSON.parse(readFileSync(MODEL_PICKER_STATE_PATH, "utf8"));
   writeFileSync(MODEL_PICKER_STATE_PATH, JSON.stringify({ ...persisted, order: "sideways" }));
   assert.equal(readPickerOrder(), "native-first");
+});
+
+test("nativeVisible allowlist round-trips, survives visibility writes, and computes exclusions", () => {
+  setNativeVisibleModels(["gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.2-sol"]);
+  assert.deepEqual([...readNativeVisibleModels()].sort(), [
+    "gpt-6.1-terra",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+  ]);
+  assert.deepEqual(
+    [...nativeAllowlistExcludedSlugs([{ slug: "gpt-6.2-astra" }, { slug: "gpt-5.6-sol" }])].sort(),
+    ["gpt-5.6-sol"],
+  );
+  assert.deepEqual(
+    [...nativeAllowlistExcludedSlugs([{ slug: "gpt-5.6-sol" }], { loginFree: true })],
+    [],
+  );
+
+  setModelVisible("commandcode/glm-5.4", true);
+  setPickerOrder("routed-first");
+  assert.deepEqual(modelPickerSnapshot().nativeVisible, [
+    "gpt-6.1-terra",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+  ]);
+
+  setNativeVisibleModels(null);
+  assert.equal(readNativeVisibleModels(), undefined);
+  assert.equal(Object.hasOwn(modelPickerSnapshot(), "nativeVisible"), false);
+  assert.deepEqual([...nativeAllowlistExcludedSlugs([{ slug: "gpt-5.6-sol" }])], []);
 });

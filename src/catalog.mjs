@@ -41,6 +41,7 @@ import {
   migrateLegacyVisibleModels,
   migrateModelVisibility,
   modelPickerSnapshot,
+  nativeAllowlistExcludedSlugs,
   readHiddenModels,
   seedModelsHidden,
   readPickerOrder,
@@ -1229,6 +1230,8 @@ export function publishCatalog({ refreshNative = refresh, output = true } = {}) 
     nativeBaseSlugs,
     { loginFree },
   );
+  const nativeExcludedSlugs = nativeAllowlistExcludedSlugs(captured.models, { loginFree });
+  const effectiveNativeHidden = new Set([...effectiveHiddenModels, ...nativeExcludedSlugs]);
   const native = {
     ...captured,
     // Variants join before the multi-agent pass so the extended-context alias
@@ -1237,7 +1240,7 @@ export function publishCatalog({ refreshNative = refresh, output = true } = {}) 
     models: promoteNativeMultiAgent(
       withNativeContextVariants(captured.models, { enabled: !loginFree }),
       multiAgentSettings,
-      effectiveHiddenModels,
+      effectiveNativeHidden,
     ),
   };
   // Dropping every native model is destructive, so only do it when Codex
@@ -1270,7 +1273,7 @@ export function publishCatalog({ refreshNative = refresh, output = true } = {}) 
   // the verdict back out of.
   const nativeEngines = nativeVisionEngines({
     models: captured.models,
-    hidden: effectiveHiddenModels,
+    hidden: effectiveNativeHidden,
     authorized: openaiAuthenticated && !loginFree,
   });
   const visionEngine = resolveVisionEngine(
@@ -1317,6 +1320,7 @@ export function publishCatalog({ refreshNative = refresh, output = true } = {}) 
         const policySlug = aliases[slug] || slug;
         const routerManaged = loginFree || !nativeBaseSlugs.has(slug);
         const hidden = effectiveHiddenModels.has(policySlug);
+        const nativeExcluded = !loginFree && nativeExcludedSlugs.has(slug);
         // A state file written by the new picker carries positive selections.
         // Older installs had only `hidden`; preserve their behavior until an
         // operator makes a picker change, at which point the write records the
@@ -1324,7 +1328,7 @@ export function publishCatalog({ refreshNative = refresh, output = true } = {}) 
         const selected = pickerState.hasExplicitVisibility
           ? visibleModels.has(policySlug)
           : !hidden;
-        return routerManaged && (hidden || !selected)
+        return (routerManaged && (hidden || !selected)) || nativeExcluded
           ? { ...model, visibility: "hide" }
           : model;
       })),

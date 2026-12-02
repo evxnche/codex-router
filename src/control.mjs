@@ -210,7 +210,7 @@ function nativeCodexModels(
   catalogPath,
   hiddenModels = new Set(),
   subagentSettings = {},
-  { contextVariants = true } = {},
+  { contextVariants = true, nativeVisible } = {},
 ) {
   if (!existsSync(catalogPath)) return [];
   try {
@@ -220,6 +220,10 @@ function nativeCodexModels(
         .map((model) => String(model?.slug || ""))
         .filter(Boolean),
     );
+    const nativeExcluded = nativeVisible === undefined
+      ? []
+      : [...nativeBaseSlugs].filter((slug) => !nativeVisible.has(slug));
+    const effectiveHidden = new Set([...hiddenModels, ...nativeExcluded]);
     const nativeModels = withNativeContextVariants(
       // The capture holds what Codex published; the extended-window variants
       // are the router's own additions to the same group, and the tray is
@@ -235,7 +239,7 @@ function nativeCodexModels(
     return promoteNativeMultiAgent(
       nativeModels,
       subagentSettings,
-      hiddenModels,
+      effectiveHidden,
     )
       .filter((model) => model.visibility === "list" && typeof model.slug === "string")
       .map((model) => ({
@@ -250,10 +254,12 @@ function nativeCodexModels(
         ...(nativeBaseSlugs.has(model.slug) ? {} : { nativeClientManaged: false }),
         multiAgentVersion: model.multi_agent_version || "v1",
         subagentCertification: certificationBySlug.get(model.slug) || "unknown",
-        // Base native entries belong to Codex's own catalog.  A router picker
-        // overlay must not make them disappear; synthesized context variants
-        // remain router-managed and can still be switched off explicitly.
-        visible: nativeBaseSlugs.has(model.slug) || !hiddenModels.has(model.slug),
+        // Base native entries belong to Codex's own catalog unless an explicit
+        // `nativeVisible` allowlist is configured in model-picker state;
+        // synthesized context variants remain router-managed.
+        visible: nativeBaseSlugs.has(model.slug)
+          ? nativeVisible === undefined || nativeVisible.has(model.slug)
+          : !hiddenModels.has(model.slug),
         ...reasoningLevelField(model.supported_reasoning_levels),
       }));
   } catch {
@@ -286,7 +292,7 @@ async function emitProbe() {
   const { LISTED_MODELS, PROVIDERS } = await import("./model-registry.mjs");
   const { readNativeAliases } = await import("./native-alias.mjs");
   const { subagentSettingsSnapshot } = await import("./multi-agent-state.mjs");
-  const { modelPickerSnapshot } = await import("./model-picker-state.mjs");
+  const { modelPickerSnapshot, readNativeVisibleModels } = await import("./model-picker-state.mjs");
   const { toolResultAgingSnapshot } = await import("./tool-result-aging-state.mjs");
   const { readVisionBridgeSettings, visionBridgeSnapshot } = await import(
     "./vision-bridge-state.mjs"
@@ -374,6 +380,7 @@ async function emitProbe() {
           // The catalog build drops the variants there for the same reason, so
           // the tray must not offer a row the picker will never show.
           contextVariants: !codexConfig?.login_free,
+          nativeVisible: codexConfig?.login_free ? undefined : readNativeVisibleModels(),
         }),
         ...routedModels,
       ]

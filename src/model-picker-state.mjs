@@ -45,6 +45,7 @@ function readPickerState() {
     seeded: new Set(),
     order: DEFAULT_PICKER_ORDER,
     hasExplicitVisibility: false,
+    nativeVisible: undefined,
     // "Nothing has ever been recorded here" and "the file says nothing is
     // hidden" are different machines, and only the second one has a history
     // worth preserving (see `migrateLegacyVisibleModels`).
@@ -69,7 +70,18 @@ function readPickerState() {
     // `order` was added after version 1 shipped; an older file keeps the
     // historical native-first placement, as does any unrecognized value.
     const order = normalizePickerOrder(parsed.order);
-    return { hidden, visible, seeded, order, hasExplicitVisibility, recognized: true };
+    const nativeVisible = Array.isArray(parsed.nativeVisible)
+      ? slugs(parsed.nativeVisible)
+      : undefined;
+    return {
+      hidden,
+      visible,
+      seeded,
+      order,
+      hasExplicitVisibility,
+      nativeVisible,
+      recognized: true,
+    };
   } catch {
     return empty;
   }
@@ -85,6 +97,43 @@ export function readHiddenModels() {
 // selection and is what every client publisher uses to decide what to show.
 export function readVisibleModels() {
   return readPickerState().visible;
+}
+
+export function readNativeVisibleModels() {
+  return readPickerState().nativeVisible;
+}
+
+/**
+ * Returns native model slugs excluded by an explicit `nativeVisible` allowlist.
+ * Returns an empty set when no native allowlist is configured or in login-free mode.
+ */
+export function nativeAllowlistExcludedSlugs(models, { loginFree = false } = {}) {
+  if (loginFree) return new Set();
+  const nativeVisible = readNativeVisibleModels();
+  if (nativeVisible === undefined) return new Set();
+  const excluded = new Set();
+  for (const entry of Array.isArray(models) ? models : []) {
+    const slug = String(typeof entry === "string" ? entry : entry?.slug || "").trim();
+    if (slug && !nativeVisible.has(slug)) excluded.add(slug);
+  }
+  return excluded;
+}
+
+/**
+ * Persists an optional allowlist of native upstream slugs to keep visible in pickers,
+ * or passes `null` to restore showing the full native catalog.
+ */
+export function setNativeVisibleModels(allowedSlugs) {
+  const state = readPickerState();
+  const nativeVisible =
+    allowedSlugs === null
+      ? null
+      : new Set(
+          (Array.isArray(allowedSlugs) ? allowedSlugs : [...(allowedSlugs || [])])
+            .map((slug) => String(slug || "").trim())
+            .filter(Boolean),
+        );
+  return writePickerState({ ...state, nativeVisible });
 }
 
 // Answers "which of these models is the picker showing right now" with the
@@ -110,10 +159,18 @@ function writePickerState({
   seeded,
   order,
   hasExplicitVisibility = true,
+  nativeVisible,
 }) {
-  // Visibility writers pass only the sets they changed; the placement choice
-  // must survive every one of them, so an unspecified order is the stored one.
-  const effectiveOrder = normalizePickerOrder(order ?? readPickerState().order);
+  // Visibility writers pass only the sets they changed; the placement and
+  // optional native-allowlist choices must survive every one of them.
+  const current = readPickerState();
+  const effectiveOrder = normalizePickerOrder(order ?? current.order);
+  const effectiveNativeVisible =
+    nativeVisible === null
+      ? undefined
+      : nativeVisible !== undefined
+        ? new Set([...nativeVisible].map((slug) => String(slug || "").trim()).filter(Boolean))
+        : current.nativeVisible;
   const stateDir = path.dirname(MODEL_PICKER_STATE_PATH);
   mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   chmodSync(stateDir, 0o700);
@@ -125,6 +182,9 @@ function writePickerState({
         hidden: [...hidden].sort(),
         ...(hasExplicitVisibility
           ? { visible: [...visible].filter((slug) => !hidden.has(slug)).sort() }
+          : {}),
+        ...(effectiveNativeVisible !== undefined
+          ? { nativeVisible: [...effectiveNativeVisible].sort() }
           : {}),
         seeded: [...seeded].sort(),
         // The default is omitted so a file nobody has reordered stays
@@ -143,6 +203,9 @@ export function modelPickerSnapshot() {
   return {
     hidden: [...state.hidden].sort(),
     visible: [...state.visible].sort(),
+    ...(state.nativeVisible !== undefined
+      ? { nativeVisible: [...state.nativeVisible].sort() }
+      : {}),
     order: state.order,
     hasExplicitVisibility: state.hasExplicitVisibility,
     path: MODEL_PICKER_STATE_PATH,

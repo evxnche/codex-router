@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { modelPickerSnapshot } from "./model-picker-state.mjs";
+import {
+  modelPickerSnapshot,
+  nativeAllowlistExcludedSlugs,
+} from "./model-picker-state.mjs";
 import { MERGED_CATALOG_PATH, NATIVE_CATALOG_PATH } from "./paths.mjs";
 import { nativeVisionCandidates } from "./vision-bridge.mjs";
 
@@ -53,14 +56,20 @@ export function nativeVisionEngines({ models, hidden, authorized } = {}) {
 // with the caller's live session before nominating anything.
 export function installedNativeVisionEngines({ hidden } = {}) {
   const shipped = new Set(
-    catalogModelsAt(MERGED_CATALOG_PATH).map((model) => String(model.slug)),
+    catalogModelsAt(MERGED_CATALOG_PATH)
+      .filter((model) => model?.visibility !== "hide")
+      .map((model) => String(model.slug)),
   );
   const captured = catalogModelsAt(NATIVE_CATALOG_PATH).filter((model) =>
     shipped.has(String(model.slug)),
   );
+  const effectiveHidden = new Set([
+    ...(hidden ?? modelPickerSnapshot().hidden),
+    ...nativeAllowlistExcludedSlugs(captured),
+  ]);
   return nativeVisionEngines({
     models: captured,
-    hidden: hidden ?? new Set(modelPickerSnapshot().hidden),
+    hidden: effectiveHidden,
     // The filter above is the gate. Nothing shipped means nothing survived,
     // which is what a signed-out or login-free install looks like from here.
     authorized: captured.length > 0,

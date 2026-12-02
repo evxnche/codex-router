@@ -76,13 +76,14 @@ function probe(target, providers, usageEvents = [], options = {}) {
       { mode: 0o600 },
     );
   }
-  if (options.hiddenModels) {
+  if (options.hiddenModels || options.nativeVisible) {
     writeFileSync(
       path.join(stateDir, "model-picker.json"),
       `${JSON.stringify({
         version: 1,
-        hidden: options.hiddenModels,
-        seeded: options.hiddenModels,
+        hidden: options.hiddenModels || [],
+        seeded: options.hiddenModels || [],
+        ...(options.nativeVisible ? { nativeVisible: options.nativeVisible } : {}),
       })}\n`,
       { mode: 0o600 },
     );
@@ -1160,4 +1161,19 @@ test("Windows tray enable uses the durable package and task transaction", () => 
       < tray.indexOf('path.join(REPO_ROOT, "src", "tray-service.mjs"), subcommand'),
     "Windows enable must choose the transaction before the raw supervisor fallback",
   );
+});
+
+test("codex probe honors nativeVisible allowlist for native OpenAI visibility", () => {
+  const slice = probe("codex", [], [], {
+    nativeVisible: ["gpt-6.2-astra", "gpt-6.1-terra"],
+    nativeModels: [
+      { slug: "gpt-6.2-astra", display_name: "GPT-6.2-Astra", visibility: "list" },
+      { slug: "gpt-6.1-terra", display_name: "GPT-6.1-Terra", visibility: "list" },
+      { slug: "gpt-5.6-sol", display_name: "GPT-5.6-Sol", visibility: "list" },
+    ],
+  });
+  const bySlug = new Map(slice.models.filter((m) => m.native).map((m) => [m.slug, m.visible]));
+  assert.equal(bySlug.get("gpt-6.2-astra"), true);
+  assert.equal(bySlug.get("gpt-6.1-terra"), true);
+  assert.equal(bySlug.get("gpt-5.6-sol"), false);
 });

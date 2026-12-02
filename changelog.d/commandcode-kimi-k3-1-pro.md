@@ -1,0 +1,1 @@
+- Add Kimi K3.1 Pro on Command Code's Chat Completions route with native reasoning replay.

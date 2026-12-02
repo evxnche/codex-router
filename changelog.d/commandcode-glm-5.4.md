@@ -1,0 +1,1 @@
+- Add GLM 5.4 on Command Code's Chat Completions route with image input and native reasoning replay.

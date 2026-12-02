@@ -1,0 +1,1 @@
+- Support an optional `nativeVisible` allowlist in `model-picker.json` to filter native OpenAI models in merged catalogs and control probes while keeping full native captures fresh.

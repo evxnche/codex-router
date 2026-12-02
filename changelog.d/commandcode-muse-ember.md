@@ -1,0 +1,1 @@
+- Add Muse Ember on Command Code's Chat Completions route.

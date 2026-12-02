@@ -1,0 +1,45 @@
+﻿{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/glm-5.4",
+      "gatewayModel": "commandcode-glm-5-4",
+      "upstreamModel": "zai-org/GLM-5.4",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "GLM 5.4 (Command Code)",
+      "description": "GLM 5.4 through the Command Code Provider API.",
+      "priority": 107,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "low",
+          "description": "Fast reasoning for simple edits"
+        },
+        {
+          "effort": "medium",
+          "description": "Balanced reasoning"
+        },
+        {
+          "effort": "high",
+          "description": "Deep reasoning"
+        },
+        {
+          "effort": "xhigh",
+          "description": "Extended reasoning"
+        },
+        {
+          "effort": "max",
+          "description": "Maximum reasoning depth"
+        }
+      ],
+      "contextWindow": 1000000,
+      "autoCompact": 900000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "compHash": "commandcode-glm-5-4-v1"
+    }
+  ]
+}

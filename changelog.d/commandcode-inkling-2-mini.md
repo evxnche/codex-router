@@ -1,0 +1,1 @@
+- Add Inkling 2 Mini on Command Code's Chat Completions route.

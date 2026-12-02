@@ -1974,3 +1974,57 @@ test("alias bindings survive repeated real catalog publications and mode changes
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("nativeVisible allowlist in model-picker.json hides excluded native base entries in signed-in catalogs", { timeout: 60000 }, () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "catalog-native-allowlist-"));
+  const state = path.join(home, "state");
+  mkdirSync(state, { recursive: true });
+  const native = ["gpt-6.2-astra", "gpt-6.1-terra", "gpt-5.6-sol", "gpt-5.5"].map((slug, index) => ({
+    slug, display_name: slug, visibility: "list", priority: 10 + index,
+  }));
+  writeFileSync(path.join(home, "config.toml"), 'model = "gpt-6.2-astra"\n');
+  writeFileSync(
+    path.join(state, "enabled-providers.json"),
+    JSON.stringify({ version: 1, providers: [] }),
+  );
+  writeFileSync(
+    path.join(state, "model-picker.json"),
+    JSON.stringify({
+      version: 1,
+      hidden: ["gpt-5.6-sol-1m"],
+      visible: [],
+      nativeVisible: ["gpt-6.2-astra", "gpt-6.1-terra"],
+      seeded: ["gpt-5.6-sol-1m"],
+    }),
+  );
+  const env = {
+    ...process.env,
+    HOME: path.join(home, "cli-home"),
+    USERPROFILE: path.join(home, "cli-home"),
+    CODEX_HOME: home,
+    CODEX_BIN: writeCatalogCodexStub(home, native),
+    CODEX_ROUTER_SOURCE_ROOT: repoRoot,
+    CODEX_ROUTER_STATE_DIR: state,
+    MODEL_ROUTER_STATE_DIR: state,
+    MODEL_ROUTER_TARGET: "codex",
+    MODEL_ROUTER_MODEL_PICKER_STATE: path.join(state, "model-picker.json"),
+    CODEX_ROUTER_NO_DISCOVERY: "0",
+    MODEL_ROUTER_LOGIN_FREE: "0",
+  };
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(repoRoot, "src", "catalog.mjs"), "--refresh-native"],
+      { cwd: repoRoot, encoding: "utf8", env },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const merged = JSON.parse(readFileSync(path.join(state, "merged-models.json"), "utf8")).models;
+    const bySlug = new Map(merged.map((m) => [m.slug, m.visibility]));
+    assert.equal(bySlug.get("gpt-6.2-astra"), "list");
+    assert.equal(bySlug.get("gpt-6.1-terra"), "list");
+    assert.equal(bySlug.get("gpt-5.6-sol"), "hide");
+    assert.equal(bySlug.get("gpt-5.5"), "hide");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,1 @@
+- Add Claude Haiku 5.5 on Command Code's Messages route with adaptive reasoning.

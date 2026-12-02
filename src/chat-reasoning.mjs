@@ -33,10 +33,10 @@ const NATIVE_REASONING_FAMILIES = [
   // historical reasoning_content replayed; every reseller route here answered
   // a live probe with a reasoning item (12 September 2026).
   { family: "glm", upstream: /(^|\/)glm-5/i },
-  // Moonshot Kimi K3: the platform guide states reasoning_content is required
-  // in multi-turn conversations and tool-call loops. K2.x is left out: k2.6
-  // does not preserve thinking, and no reseller route for k2.7 was probed.
-  { family: "kimi-k3", upstream: /(^|\/)kimi-k3$/i },
+  // Moonshot Kimi K3 / K3.1 Pro: the platform guide states reasoning_content is
+  // required in multi-turn conversations and tool-call loops. K2.x is left out:
+  // k2.6 does not preserve thinking, and no reseller route for k2.7 was probed.
+  { family: "kimi-k3", upstream: /(^|\/)kimi-k3(?:\.1-pro)?$/i },
   // MiniMax M3: interleaved thinking depends on prior-round reasoning being
   // fed back; the `minimax-m3` profile already asks for it split out as
   // reasoning_content.

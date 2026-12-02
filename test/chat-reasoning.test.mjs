@@ -120,6 +120,7 @@ test("thinking families behind Chat Completions resellers replay reasoning nativ
     ["glm", { provider: "commandcode", upstreamModel: "zai-org/GLM-5.3" }],
     ["kimi-k3", { provider: "opencode-go", upstreamModel: "kimi-k3", requestProfile: "kimi-k3" }],
     ["kimi-k3", { provider: "commandcode", upstreamModel: "moonshotai/Kimi-K3", requestProfile: "kimi-k3" }],
+    ["kimi-k3", { provider: "commandcode", upstreamModel: "moonshotai/Kimi-K3.1-Pro" }],
     ["kimi-k3", { provider: "kimi-api", upstreamModel: "kimi-k3", requestProfile: "kimi-k3" }],
     ["minimax-m3", { provider: "minimax-token-plan", upstreamModel: "MiniMax-M3", requestProfile: "minimax-m3" }],
     ["hunyuan", { provider: "opencode-go", upstreamModel: "hy3" }],
